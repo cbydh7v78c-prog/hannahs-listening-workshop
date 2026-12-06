@@ -113,9 +113,11 @@ a{color:inherit}
 .abar-mid{flex:1;min-width:0;display:flex;flex-direction:column;gap:5px}
 .abar-top{display:flex;align-items:baseline;gap:10px}
 .abar-name{
-  font-size:11.5px;font-weight:600;color:var(--ink-2);letter-spacing:.02em;
-  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  font-size:11.5px;color:var(--ink-3);letter-spacing:.02em;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;
 }
+.abar-name b{font-weight:650;color:var(--ink-2)}
+.abar-name i{font-style:normal;font-size:11px;color:var(--ink-4)}
 .abar-time{font-size:11px;color:var(--ink-4);font-variant-numeric:tabular-nums;margin-left:auto;white-space:nowrap}
 .abar-time b{color:var(--ink-2);font-weight:600}
 .abar-time i{font-style:normal;opacity:.6;margin:0 1px}
@@ -125,15 +127,15 @@ a{color:inherit}
   touch-action:none;outline:none;
 }
 .track-bg,.track-buf,.track-fill{
-  position:absolute;left:0;right:0;height:4px;border-radius:3px;
+  position:absolute;left:0;right:0;height:5px;border-radius:3px;
 }
-.track-bg{background:#e2dccb}
+.track-bg{background:#dbd3bf}
 .track-buf{background:#dcd5c5;right:auto;width:0}
 .track-fill{background:linear-gradient(90deg,#d9531a,#e8823f);right:auto;width:0;border-radius:3px}
 .track-knob{
-  position:absolute;width:11px;height:11px;border-radius:50%;background:#fff;
-  border:2px solid #d9531a;left:0;transform:translateX(-50%);
-  box-shadow:0 1px 4px rgba(120,60,20,.28);transition:transform .1s;
+  position:absolute;width:12px;height:12px;border-radius:50%;background:#fff;
+  border:2.5px solid #d9531a;left:0;transform:translateX(-50%);
+  box-shadow:0 1px 5px rgba(120,60,20,.32);transition:transform .1s;
 }
 .track:hover .track-knob,.track:focus-visible .track-knob{transform:translateX(-50%) scale(1.18)}
 .track:focus-visible .track-bg{box-shadow:0 0 0 3px #f6e2d4}
@@ -549,6 +551,7 @@ mark.mk.dev::after{
 }
 @media (max-width:560px){
   .brand-sub{display:none}
+  #audSub{display:none}
   .brand-txt{font-size:14.5px}
   .qstem{font-size:12.5px}
   .drow{grid-template-columns:1fr;gap:1px}

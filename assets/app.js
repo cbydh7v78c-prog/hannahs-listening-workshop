@@ -324,7 +324,8 @@
       return '<span class="lg"><i style="background:' + x[1] + '"></i>' + esc(x[0]) + '</span>';
     }).join('');
 
-    $('#audName').textContent = u.title + '　·　' + (u.sub || '');
+    $('#audName').textContent = u.title;
+    $('#audSub').textContent = u.sub ? '　·　' + u.sub : '';
   }
 
   /* ---------- 6. 题目 ---------- */
