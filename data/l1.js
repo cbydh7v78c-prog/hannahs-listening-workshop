@@ -44,7 +44,7 @@ window.UNITS.push({
     {
       tag: 'Recording 4',
       head: 'A new restaurant',
-      who: 'Two friends',
+      who: 'Girl / friend',
       lines: [
         { w: 'M', t: 'So, what did you think of that new restaurant in Green Street?' },
         { w: 'F', t: "Well, my first impression was that it was like a lot of other chain restaurants. It's bright and colourful but also noisy and chaotic. The waiters are charming, though rather relaxed, and I had to wait for my main course longer than I'd have liked. I appreciated the long menu, although it took me ages to pick what I wanted!" },
