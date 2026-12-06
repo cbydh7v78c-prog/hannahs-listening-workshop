@@ -22,6 +22,16 @@
     none: { label: '未提及',   cls: 'is-none', c: '#6b7280', bg: 'rgba(107,114,128,.18)' }
   };
 
+  /* 答案句按题号取色：同一题固定一色，相邻题色相拉开 */
+  var ANS_HUE = [45, 145, 205, 270, 20, 330, 175, 240, 355, 100];
+  function ansColor(no) {
+    var h = ANS_HUE[Math.abs(no) % ANS_HUE.length];
+    return {
+      c: 'hsl(' + h + ' 58% 40%)',
+      bg: 'hsla(' + h + ' 78% 62% / .52)'
+    };
+  }
+
   /* ---------- 1. 工具 ---------- */
   function esc(s) {
     return String(s == null ? '' : s)
@@ -206,6 +216,7 @@
       el.classList.remove('is-ans', 'is-dev', 'on', 'is-loc');
       delete el.dataset.q; delete el.dataset.dt;
       el.style.removeProperty('--dt-c'); el.style.removeProperty('--dt-bg');
+      el.style.removeProperty('--ans-c'); el.style.removeProperty('--ans-bg');
     });
 
     cur().questions.forEach(function (q) {
@@ -216,6 +227,9 @@
       var host = mk ? mk.closest('.sent') : el;
       host.classList.add('is-ans');
       host.dataset.q = q.no;
+      var ac = ansColor(q.no);
+      host.style.setProperty('--ans-c', ac.c);
+      host.style.setProperty('--ans-bg', ac.bg);
       q._si = idx;
       var bi = +(host.dataset.sid || '0').split('-')[0];
       q._tag = (cur().blocks[bi] || {}).tag || '';
@@ -482,11 +496,69 @@
       if (p && p.catch) p.catch(function () { toast('音频加载失败，请检查网络'); });
     } else {
       audio.pause();
+      playEnd = 0;
     }
+  }
+
+  /* ---------- 10b. 句子级播放 ---------- */
+  var playEnd = 0;      // >0 时表示"播到该秒自动停"
+  var playRaf = 0;
+  var playEl = null;
+
+  function timingOf() {
+    return (window.TIMING || {})[cur().id] || null;
+  }
+
+  function clearPlaying() {
+    $$('.sent.is-playing', article).forEach(function (el) { el.classList.remove('is-playing'); });
+    playEl = null;
+  }
+
+  function paintPlaying(el) {
+    clearPlaying();
+    if (el) { el.classList.add('is-playing'); playEl = el; }
+  }
+
+  function tickPlay() {
+    if (playEnd && audio.currentTime >= playEnd) {
+      audio.pause();
+      playEnd = 0;
+      var keep = playEl;
+      setTimeout(function () { if (!playEnd && playEl === keep) clearPlaying(); }, 1100);
+    }
+    playRaf = audio.paused ? 0 : requestAnimationFrame(tickPlay);
+  }
+
+  function playRange(s, e) {
+    if (!isFinite(s) || !isFinite(e) || e <= s) return false;
+    playEnd = e;
+    if (Math.abs(audio.currentTime - s) > 0.03) audio.currentTime = s;
+    var p = audio.play();
+    if (p && p.catch) p.catch(function () {});
+    if (!playRaf) playRaf = requestAnimationFrame(tickPlay);
+    return true;
+  }
+
+  /* 播放第 idx 句：自动选离当前播放位置最近的那一遍 */
+  function playSent(idx, el) {
+    var T = timingOf();
+    if (!T || !T.sents || !T.sents[idx]) return false;
+    var spans = T.sents[idx];
+    var best = 0, bd = Infinity;
+    spans.forEach(function (sp, k) {
+      var inside = audio.currentTime >= sp[0] - 0.25 && audio.currentTime <= sp[1] + 0.25;
+      var d = inside ? -1 : Math.abs(audio.currentTime - sp[0]);
+      if (d < bd) { bd = d; best = k; }
+    });
+    var sp = spans[best];
+    var ok = playRange(sp[0], sp[1]);
+    if (ok) paintPlaying(el || (SENTS[idx] && SENTS[idx].el));
+    return ok;
   }
 
   function seekTo(t) {
     if (!isFinite(audio.duration)) return;
+    playEnd = 0;                       // 手动跳转时取消"播到句末"的限制
     audio.currentTime = clamp(t, 0, audio.duration);
     paintProgress();
   }
@@ -522,6 +594,8 @@
     state.i = i;
     $$('#partSeg button').forEach(function (x) { x.classList.toggle('is-on', +x.dataset.i === i); });
     audio.pause();
+    playEnd = 0;
+    clearPlaying();
     audio.src = cur().audio;
     audio.load();
     $('#tDur').textContent = '--:--';
@@ -599,27 +673,31 @@
     renderTab();
   });
 
-  /* 原文点击：句子 → 定位对应题目；高亮短语 → 定位题目 */
+  /* 原文点击：句子 → 播放该句；若为答案句，同时定位对应题目 */
   article.addEventListener('click', function (e) {
     var s = e.target.closest('.sent');
     if (!s) return;
     var sid = s.dataset.sid;
     var idx = -1;
     for (var i = 0; i < SENTS.length; i++) { if (SENTS[i].el === s) { idx = i; break; } }
+
+    var played = playSent(idx, s);
+
     var qs = QMAP[idx] || [];
     if (!qs.length) {
-      $$('.sent.is-loc', article).forEach(function (x) { x.classList.remove('is-loc'); });
-      s.classList.add('is-loc');
-      setTimeout(function () { s.classList.remove('is-loc'); }, 2200);
+      if (!played) {
+        $$('.sent.is-loc', article).forEach(function (x) { x.classList.remove('is-loc'); });
+        s.classList.add('is-loc');
+        setTimeout(function () { s.classList.remove('is-loc'); }, 2200);
+      }
       return;
     }
     if (state.tab !== 'q') { state.tab = 'q'; renderTab(); }
-    focusQ(qs[0]);
+    /* 只轻量激活题卡，不展开解析、不滚动，避免打断听读 */
     var card = $('.qcard[data-q="' + qs[0] + '"]');
     if (card) {
       $$('.qcard').forEach(function (c) { c.classList.remove('is-active'); });
       card.classList.add('is-active');
-      scrollIn(bScroll, card, 0.06);
     }
   });
 
@@ -660,6 +738,8 @@
       $$('.qcard').forEach(function (c) { c.classList.remove('is-active'); });
       if (c3) c3.classList.add('is-active');
       focusQ(n3);
+      var q3 = qByNo(n3);
+      if (q3 && q3._si >= 0) playSent(q3._si, SENTS[q3._si] && SENTS[q3._si].el);
       return;
     }
 
@@ -683,19 +763,20 @@
     }
   });
 
-  /* 在原文中临时定位一段文字（词汇例句 / 长难句） */
+  /* 在原文中临时定位一段文字（词汇例句 / 长难句），并播放该句 */
   function locateText(text, word) {
     $$('.sent.is-loc', article).forEach(function (x) { x.classList.remove('is-loc'); });
     var idx = findSent(text);
     var target = idx >= 0 ? SENTS[idx].el : null;
     if (!target && word) {
       var i2 = findSent(word);
-      if (i2 >= 0) target = SENTS[i2].el;
+      if (i2 >= 0) { idx = i2; target = SENTS[i2].el; }
     }
     if (!target) { toast('原文中未找到对应句子'); return; }
     target.classList.add('is-loc');
     scrollToEl(target);
     setTimeout(function () { target.classList.remove('is-loc'); }, 2600);
+    if (idx >= 0) playSent(idx, target);
   }
 
   /* ---------- 12. 发音 ---------- */
